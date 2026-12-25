@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Price Alert Dashboard — Watchlist & Buy Zones</title>
+<meta name="description" content="Free stock watchlist dashboard with buy-zone alerts. Track tickers, set your buy zone and stop price, and see at a glance which stocks are in your zone.">
+<style>
+  :root{
+    --bg:#070b14; --panel:#0e1626; --panel2:#121e33; --line:#1e2c47;
+    --ink:#e8eef8; --muted:#8fa3bf; --green:#22c55e; --amber:#f59e0b;
+    --red:#ef4444; --blue:#38bdf8; --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(900px 480px at 90% -10%,rgba(56,189,248,.16),transparent 60%),
+               radial-gradient(800px 480px at -10% 0%,rgba(34,197,94,.12),transparent 60%),var(--bg);
+    color:var(--ink);min-height:100vh;padding:28px 16px 48px}
+  .wrap{max-width:1120px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+  header h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.15}
+  header h1 span{color:var(--green)}
+  header p{color:var(--muted);margin-top:6px;max-width:620px;line-height:1.55}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;text-align:center;min-width:96px}
+  .stat b{display:block;font-size:1.35rem}
+  .stat small{color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-size:.68rem}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+  .panel h2{font-size:1.05rem;margin-bottom:14px}
+  form.add{display:grid;grid-template-columns:1.1fr 1.4fr repeat(4,.85fr) auto;gap:10px}
+  @media(max-width:920px){form.add{grid-template-columns:1fr 1fr}}
+  label{font-size:.78rem;color:var(--muted);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em}
+  input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:11px 12px;font-size:.98rem;outline:none}
+  input:focus{border-color:var(--blue)}
+  button{cursor:pointer;border:none;border-radius:10px;font-weight:700;font-size:.95rem;padding:11px 18px;transition:filter .15s,transform .05s}
+  button:hover{filter:brightness(1.12)} button:active{transform:scale(.98)}
+  .btn-add{background:var(--green);color:#04150a;align-self:end}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--muted);padding:8px 12px;font-size:.85rem}
+  .btn-ghost:hover{color:var(--ink)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .toolbar .msg{color:var(--muted);font-size:.9rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+  .card{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--muted)}
+  .card.in-zone::before{background:var(--green)} .card.near::before{background:var(--amber)}
+  .card.below-stop::before{background:var(--red)} .card.above::before{background:var(--blue)}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .ticker{font-size:1.5rem;font-weight:800;letter-spacing:.02em}
+  .name{color:var(--muted);font-size:.88rem;margin-top:2px}
+  .badge{font-size:.74rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+    padding:6px 10px;border-radius:999px;white-space:nowrap}
+  .badge.in-zone{background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.45)}
+  .badge.near{background:rgba(245,158,11,.14);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
+  .badge.above{background:rgba(56,189,248,.12);color:#7dd3fc;border:1px solid rgba(56,189,248,.4)}
+  .badge.below-stop{background:rgba(239,68,68,.14);color:#f87171;border:1px solid rgba(239,68,68,.45)}
+  .badge.no-price{background:rgba(143,163,191,.12);color:var(--muted);border:1px solid var(--line)}
+  .price-row{display:flex;align-items:center;gap:10px;margin:16px 0 4px}
+  .price{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .price-edit{width:110px;padding:8px 10px}
+  .distance{color:var(--muted);font-size:.92rem;line-height:1.5;min-height:1.4em}
+  .distance b{color:var(--ink)}
+  .zonebar{margin:14px 0 6px}
+  .track{position:relative;height:10px;background:#0a1220;border:1px solid var(--line);border-radius:999px}
+  .zone{position:absolute;top:0;bottom:0;background:rgba(34,197,94,.55);border-radius:999px}
+  .marker{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;
+    border:3px solid var(--blue);transform:translate(-50%,-50%)}
+  .scale{display:flex;justify-content:space-between;color:var(--muted);font-size:.76rem;margin-top:6px;font-variant-numeric:tabular-nums}
+  .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;text-align:center}
+  .meta div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:8px 4px}
+  .meta small{display:block;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.05em}
+  .meta b{font-variant-numeric:tabular-nums}
+  .card .actions{display:flex;gap:8px;margin-top:14px}
+  .empty{text-align:center;color:var(--muted);padding:44px 16px;border:1px dashed var(--line);border-radius:var(--radius)}
+  .disclaimer{color:var(--muted);font-size:.86rem;line-height:1.65;text-align:center;max-width:860px;margin:8px auto 0}
+  footer{color:var(--muted);text-align:center;font-size:.88rem;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>📈 Stock Price <span>Alert Dashboard</span></h1>
+      <p>Your personal watchlist with buy zones. Set the price range where you'd like to buy, update current prices, and see instantly what's in your zone — no account, data stays in your browser.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="statTotal">0</b><small>Watching</small></div>
+      <div class="stat"><b id="statInZone" style="color:var(--green)">0</b><small>In buy zone</small></div>
+      <div class="stat"><b id="statNear" style="color:var(--amber)">0</b><small>Near zone</small></div>
+    </div>
+  </header>
+
+  <section class="panel" aria-label="Add a stock">
+    <h2>➕ Add a stock to your watchlist</h2>
+    <form class="add" id="addForm">
+      <div><label for="fTicker">Ticker *</label><input id="fTicker" placeholder="e.g. MSFT" maxlength="10" required></div>
+      <div><label for="fName">Company name</label><input id="fName" placeholder="e.g. Microsoft"></div>
+      <div><label for="fPrice">Current price $</label><input id="fPrice" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div><label for="fLow">Buy zone low $ *</label><input id="fLow" type="number" min="0" step="0.01" placeholder="0.00" required></div>
+      <div><label for="fHigh">Buy zone high $ *</label><input id="fHigh" type="number" min="0" step="0.01" placeholder="0.00" required></div>
+      <div><label for="fStop">Stop / danger $</label><input id="fStop" type="number" min="0" step="0.01" placeholder="optional"></div>
+      <button class="btn-add" type="submit">Add stock</button>
+    </form>
+  </section>
+
+  <div class="toolbar">
+    <span class="msg" id="statusMsg">Sample stocks below use <strong>example zones only</strong> — edit prices to today's values.</span>
+    <span>
+      <button class="btn-ghost" id="fetchBtn" type="button">↻ Try fetching live prices</button>
+      <button class="btn-ghost" id="resetBtn" type="button">Reset samples</button>
+      <button class="btn-ghost" id="clearBtn" type="button">Clear all</button>
+    </span>
+  </div>
+
+  <main class="grid" id="cards" aria-live="polite"></main>
+  <div class="empty" id="emptyState" hidden>Your watchlist is empty. Add your first stock above 👆</div>
+
+  <p class="disclaimer"><strong>Not financial advice.</strong> This dashboard is a personal tracking tool only. Buy zones and sample prices are examples you set yourself — they are not recommendations to buy or sell any security. Stock prices can fall as well as rise; do your own research and consider speaking to a licensed financial adviser before investing. Live price fetching uses a free public endpoint and may be delayed, unavailable, or blocked by your browser — always verify prices with your broker.</p>
+  <footer>Open source · MIT License · Your data is stored only in your browser (localStorage)</footer>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const money = n => "$" + Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const STORAGE_KEY = "stock-alert-dashboard-v1";
+
+/* Example watchlist. Zones/prices are illustrations, NOT recommendations. */
+const SAMPLES = [
+  { ticker:"INTC", name:"Intel (example zone)",  price:57.07,  low:49,  high:52,  stop:49  },
+  { ticker:"AAPL", name:"Apple (example zone)",  price:345.67, low:330, high:339, stop:317 },
+  { ticker:"NVDA", name:"NVIDIA (example zone)", price:125.00, low:110, high:120, stop:100 }
+];
+
+let stocks = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw){ const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed; }
+  }catch(e){ /* storage unavailable — fall through to samples */ }
+  return structuredClone(SAMPLES);
+}
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(stocks)); }catch(e){}
+}
+
+/* Status logic:
+   - price <= stop            -> Below Stop
+   - low <= price <= high     -> In Buy Zone
+   - within 5% of the zone    -> Near Zone
+   - otherwise                -> Above Zone (or below zone but above stop) */
+function statusOf(s){
+  if (!(s.price > 0)) return { key:"no-price", label:"No price yet" };
+  if (s.stop > 0 && s.price <= s.stop) return { key:"below-stop", label:"⚠ Below Stop" };
+  if (s.price >= s.low && s.price <= s.high) return { key:"in-zone", label:"✅ In Buy Zone" };
+  const distPct = s.price > s.high
+    ? (s.price - s.high) / s.high * 100
+    : (s.low - s.price) / s.low * 100;
+  if (distPct <= 5) return { key:"near", label:"👀 Near Zone" };
+  return { key:"above", label: s.price > s.high ? "Above Zone" : "Below Zone" };
+}
+function distanceText(s){
+  if (!(s.price > 0)) return "Enter a current price to see the distance to your zone.";
+  if (s.stop > 0 && s.price <= s.stop)
+    return `<b>${money(s.stop - s.price)}</b> below your stop of ${money(s.stop)} — setup broken by your rules.`;
+  if (s.price >= s.low && s.price <= s.high)
+    return `Inside your zone (${money(s.low)} – ${money(s.high)}).`;
+  if (s.price > s.high){
+    const pct = (s.price - s.high) / s.high * 100;
+    return `<b>${pct.toFixed(1)}%</b> above your zone — needs a drop of <b>${money(s.price - s.high)}</b> to reach ${money(s.high)}.`;
+  }
+  const pct = (s.low - s.price) / s.low * 100;
+  return `<b>${pct.toFixed(1)}%</b> below your zone low of ${money(s.low)}.`;
+}
+
+/* Position of price marker on a scale from (stop or low*0.85) to high*1.25 */
+function barGeometry(s){
+  const min = Math.min(s.stop > 0 ? s.stop : s.low * 0.85, s.low * 0.92, s.price > 0 ? s.price * 0.97 : Infinity);
+  const max = Math.max(s.high * 1.22, s.price > 0 ? s.price * 1.03 : 0);
+  const pct = v => Math.max(0, Math.min(100, (v - min) / (max - min) * 100));
+  return { min, max, zoneLeft:pct(s.low), zoneWidth:pct(s.high)-pct(s.low),
+           marker: s.price > 0 ? pct(s.price) : null };
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c =>
+    ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function render(){
+  const wrap = $("cards");
+  $("emptyState").hidden = stocks.length > 0;
+  let inZone = 0, near = 0;
+
+  wrap.innerHTML = stocks.map((s, i) => {
+    const st = statusOf(s);
+    if (st.key === "in-zone") inZone++;
+    if (st.key === "near") near++;
+    const bar = barGeometry(s);
+    return `<article class="card ${st.key}">
+      <div class="top">
+        <div><div class="ticker">${escapeHtml(s.ticker)}</div>
+        <div class="name">${escapeHtml(s.name || "")}</div></div>
+        <span class="badge ${st.key}">${st.label}</span>
+      </div>
+      <div class="price-row">
+        <span class="price">${s.price > 0 ? money(s.price) : "—"}</span>
+        <input class="price-edit" type="number" min="0" step="0.01" value="${s.price || ""}"
+               placeholder="Update $" aria-label="Update current price for ${escapeHtml(s.ticker)}"
+               data-price-index="${i}">
+      </div>
+      <p class="distance">${distanceText(s)}</p>
+      <div class="zonebar">
+        <div class="track">
+          <div class="zone" style="left:${bar.zoneLeft}%;width:${bar.zoneWidth}%"></div>
+          ${bar.marker !== null ? `<div class="marker" style="left:${bar.marker}%"></div>` : ""}
+        </div>
+        <div class="scale"><span>${money(bar.min)}</span><span>buy zone ${money(s.low)}–${money(s.high)}</span><span>${money(bar.max)}</span></div>
+      </div>
+      <div class="meta">
+        <div><small>Zone low</small><b>${money(s.low)}</b></div>
+        <div><small>Zone high</small><b>${money(s.high)}</b></div>
+        <div><small>Stop</small><b>${s.stop > 0 ? money(s.stop) : "—"}</b></div>
+      </div>
+      <div class="actions">
+        <button class="btn-ghost" type="button" data-fetch-index="${i}">↻ Fetch price</button>
+        <button class="btn-ghost" type="button" data-remove-index="${i}">🗑 Remove</button>
+      </div>
+    </article>`;
+  }).join("");
+
+  $("statTotal").textContent = stocks.length;
+  $("statInZone").textContent = inZone;
+  $("statNear").textContent = near;
+
+  wrap.querySelectorAll("[data-price-index]").forEach(input =>
+    input.addEventListener("change", () => {
+      stocks[+input.dataset.priceIndex].price = parseFloat(input.value) || 0;
+      save(); render();
+    }));
+  wrap.querySelectorAll("[data-remove-index]").forEach(btn =>
+    btn.addEventListener("click", () => {
+      const [removed] = stocks.splice(+btn.dataset.removeIndex, 1);
+      save(); render();
+      setMsg(`Removed ${removed.ticker} from your watchlist.`);
+    }));
+  wrap.querySelectorAll("[data-fetch-index]").forEach(btn =>
+    btn.addEventListener("click", () => fetchPrice(+btn.dataset.fetchIndex)));
+}
+
+function setMsg(text){ $("statusMsg").textContent = text; }
+
+/* Optional live price from Stooq's free public CSV endpoint.
+   Browsers may block this (CORS) — any failure falls back to manual entry. */
+async function fetchPrice(index){
+  const s = stocks[index];
+  if (!s) return false;
+  const symbol = s.ticker.toLowerCase().replace(".", "-") + ".us";
+  try{
+    const res = await fetch(`https://stooq.com/q/l/?s=${encodeURIComponent(symbol)}&f=sd2t2ohlcv&h&e=csv`);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    const lines = text.trim().split("\n");
+    if (lines.length < 2) throw new Error("No data");
+    const cols = lines[1].split(",");
+    const close = parseFloat(cols[6]); // Symbol,Date,Time,Open,High,Low,Close,Volume
+    if (!(close > 0)) throw new Error("No price for symbol");
+    s.price = close;
+    save(); render();
+    setMsg(`${s.ticker} updated to ${money(close)} (free delayed quote — verify with your broker).`);
+    return true;
+  }catch(e){
+    setMsg(`Couldn't fetch ${s.ticker} automatically (${e.message}). Please type the current price manually.`);
+    return false;
+  }
+}
+
+$("fetchBtn").addEventListener("click", async () => {
+  if (!stocks.length){ setMsg("Add a stock first."); return; }
+  setMsg("Fetching prices…");
+  let ok = 0;
+  for (let i = 0; i < stocks.length; i++) if (await fetchPrice(i)) ok++;
+  if (ok) setMsg(`Updated ${ok} of ${stocks.length} prices (free delayed quotes — verify with your broker).`);
+});
+
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const ticker = $("fTicker").value.trim().toUpperCase();
+  const low = parseFloat($("fLow").value), high = parseFloat($("fHigh").value);
+  if (!ticker || !(low > 0) || !(high > 0)){ setMsg("Ticker and both buy-zone prices are required."); return; }
+  if (high < low){ setMsg("Buy zone high must be greater than or equal to buy zone low."); return; }
+  if (stocks.some(s => s.ticker === ticker)){ setMsg(`${ticker} is already on your watchlist.`); return; }
+  stocks.unshift({
+    ticker,
+    name: $("fName").value.trim(),
+    price: parseFloat($("fPrice").value) || 0,
+    low, high,
+    stop: parseFloat($("fStop").value) || 0
+  });
+  save(); render(); e.target.reset();
+  setMsg(`${ticker} added to your watchlist.`);
+});
+
+$("resetBtn").addEventListener("click", () => {
+  stocks = structuredClone(SAMPLES); save(); render();
+  setMsg("Sample watchlist restored (example zones only).");
+});
+$("clearBtn").addEventListener("click", () => {
+  stocks = []; save(); render();
+  setMsg("Watchlist cleared.");
+});
+
+render();
+</script>
+</body>
+</html>
